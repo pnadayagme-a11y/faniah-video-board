@@ -188,6 +188,8 @@ button{cursor:pointer}
 .ro.mute{color:var(--mute)}
 .pill.static{cursor:default;background-image:none;padding-right:10px;text-align:center}
 .box .vid iframe{width:100%;height:100%;border:0;display:block}
+.slot.nov{min-height:120px;cursor:pointer;text-align:center;padding:8px}
+.thw .slot{min-height:150px}
 .box .vid .novid{color:#aaa;padding:20px;text-align:center;width:100%}
 .capbox p{margin:6px 0 0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
 #login{min-height:100vh;display:grid;place-items:center;padding:20px}
@@ -310,7 +312,7 @@ const shareToken = new URLSearchParams(location.search).get('b');
 let mode = shareToken ? 'client' : 'owner';
 let user = null, profile = {}, boards = [], board = null;
 let posts = [], days = {}, pools = [];
-let view = 'cal', calM = new Date(), cur = null, upDate = today;
+let view = 'cal', calM = new Date(), cur = null, upDate = today, upInto = null;
 const uploads = [];
 const owner = () => mode === 'owner';
 
@@ -581,7 +583,7 @@ async function setStatus(p, s) {
 }
 
 // ---------- Upload ----------
-async function addFiles(files, date) {
+async function addFiles(files, date, intoId) {
   if (!owner()) return;
   const vids = [...files].filter(isVideo);
   if (!vids.length) return toast('Please choose a video file.');
@@ -589,6 +591,7 @@ async function addFiles(files, date) {
   let folder;
   try { folder = await ensureFolder(); } catch (e) { return fail('Could not open the Drive folder', e); }
   const pre = days[date];
+  let into = posts.find(p => p.id === intoId && !p.drive_file_id) || posts.find(p => p.date === date && !p.drive_file_id) || null;
   for (let n = 0; n < vids.length; n++) {
     const f = vids[n], up = { key: Math.random().toString(36).slice(2), date, name: f.name, pct: 0 };
     uploads.push(up); render();
@@ -596,9 +599,16 @@ async function addFiles(files, date) {
       const fileId = await driveUpload(f, folder, pct => { up.pct = pct; paintUpload(up); });
       up.pct = 99; paintUpload(up);
       await driveShare(fileId);
-      const id = crypto.randomUUID();
+      const target = n === 0 ? into : null;
+      const id = target ? target.id : crypto.randomUUID();
       let thumb = null;
       try { const blob = await makeSprite(f); const path = user.id + '/' + id + '.jpg'; const r = await sb.storage.from('thumbs').upload(path, blob, { contentType: 'image/jpeg', upsert: true }); if (!r.error) thumb = path; } catch (e) { console.warn('preview', e); }
+      if (target) {
+        const fields = { drive_file_id: fileId, file_name: f.name, mime: f.type || null, thumb_path: thumb };
+        const { error } = await sb.from('posts').update(fields).eq('id', target.id);
+        if (error) throw error;
+        Object.assign(target, fields); toast('Uploaded ' + f.name, true); continue;
+      }
       const first = n === 0 && pre;
       const row = { id, board_id: board.id, date, caption: first ? pre.note || '' : '', status: first ? pre.status || 'pending' : 'pending', pub: first ? pre.pub || '' : '', label: first ? pre.label || '' : '', drive_file_id: fileId, file_name: f.name, mime: f.type || null, thumb_path: thumb };
       const { data, error } = await sb.from('posts').insert(row).select().single();
@@ -613,6 +623,18 @@ async function addFiles(files, date) {
 function paintUpload(up) { const el = document.querySelector('[data-upk="' + up.key + '"]'); if (!el) return; el.querySelector('i').style.width = up.pct + '%'; el.querySelector('span').textContent = up.pct + '%'; }
 const upBox = up => '<div class="upl" data-upk="' + up.key + '"><b>' + esc(up.name) + '</b><div class="bar"><i style="width:' + up.pct + '%"></i></div><span>' + up.pct + '%</span></div>';
 
+// Removes only the video. Caption, statuses, pool and comments stay on the card.
+async function removeVideo(p) {
+  const hadFile = p.drive_file_id;
+  if (hadFile && tokValid()) { try { await gfetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(hadFile), { method: 'DELETE' }); } catch (e) { console.warn(e); } }
+  if (p.thumb_path) await sb.storage.from('thumbs').remove([p.thumb_path]);
+  const fields = { drive_file_id: null, file_name: null, mime: null, thumb_path: null };
+  const { error } = await sb.from('posts').update(fields).eq('id', p.id);
+  if (error) return fail('Could not remove video', error);
+  Object.assign(p, fields);
+  toast(hadFile && !tokValid() ? 'Video removed from the board (connect Drive next time to also delete it from Drive). Details kept.' : 'Video removed. Caption, status and pool are kept.', true);
+}
+// Removes the whole card with all its details.
 async function deletePost(p) {
   if (p.drive_file_id && tokValid()) { try { await gfetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(p.drive_file_id), { method: 'DELETE' }); } catch (e) { console.warn(e); } }
   if (p.thumb_path) await sb.storage.from('thumbs').remove([p.thumb_path]);
@@ -712,13 +734,20 @@ function dayStatus(k) {
 }
 function vidBox(p) {
   const u = thumbUrl(p);
+  const top = !p.drive_file_id
+    ? (owner() ? '<div class="thw"><button class="slot" data-up="' + esc(p.date) + '" data-into="' + esc(p.id) + '">' + UP + '<span>Upload new video</span></button><button class="vdel" data-pdel="' + esc(p.id) + '" aria-label="Delete this card and its details" title="Delete card and details">' + TRASH + '</button></div>'
+                : '<div class="slot nov" data-open="' + esc(p.id) + '">Video coming soon' + (p.comments.length ? ' \u00b7 ' + p.comments.length + ' comments' : '') + '</div>')
+    : null;
+  if (top) return '<div class="vbox">' + top +
+    (owner() ? '<textarea class="note" data-note="' + esc(p.id) + '" placeholder="Add a note\u2026" aria-label="Note">' + esc(p.caption) + '</textarea>' : (p.caption ? '<p class="ro">' + esc(p.caption) + '</p>' : '')) +
+    statusBtns(p) + '</div>';
   return '<div class="vbox"><div class="thw"><button class="th" data-open="' + esc(p.id) + '" aria-label="Open video"><span class="timg' + (p.thumb_path ? ' spr' : '') + '"' + (u ? ' style="background-image:url(\'' + esc(u) + '\')"' : '') + '></span><span class="play" aria-hidden="true">▶</span><span class="cc">' + CHAT + p.comments.length + '</span></button>' +
     (owner() ? '<button class="vdel" data-vdel="' + esc(p.id) + '" aria-label="Delete video" title="Delete video">' + TRASH + '</button>' : '') + '</div>' +
     (owner() ? '<textarea class="note" data-note="' + esc(p.id) + '" placeholder="Add a note…" aria-label="Note">' + esc(p.caption) + '</textarea>' : (p.caption ? '<p class="ro">' + esc(p.caption) + '</p>' : '')) +
     statusBtns(p) + '</div>';
 }
 function render() {
-  $('#cnt').textContent = posts.length;
+  $('#cnt').textContent = posts.filter(p => p.drive_file_id).length;
   $('#cOk').textContent = posts.filter(p => p.status === 'approved').length;
   $('#cRev').textContent = posts.filter(p => p.status === 'revision').length;
   $('#cPen').textContent = posts.filter(p => p.status === 'pending').length;
@@ -767,9 +796,9 @@ function openPost(id) {
   cur = posts.find(p => p.id === id); if (!cur) return;
   const vid = $('#mVid'); vid.innerHTML = '';
   if (cur.drive_file_id) { const f = document.createElement('iframe'); f.src = 'https://drive.google.com/file/d/' + encodeURIComponent(cur.drive_file_id) + '/preview'; f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = cur.file_name || 'Video'; vid.appendChild(f); }
-  else vid.innerHTML = '<div class="novid">No video file</div>';
+  else vid.innerHTML = '<div class="novid">No video yet</div>';
   $('#mDate').value = cur.date; $('#mDate').hidden = !owner(); $('#mDateRo').hidden = owner(); $('#mDateRo').textContent = nice(cur.date);
-  $('#mInfo').textContent = owner() ? (cur.file_name || '') : ''; $('#mDel').hidden = !owner();
+  $('#mInfo').textContent = owner() ? (cur.file_name || '') : ''; $('#mDel').hidden = !owner() || !cur.drive_file_id;
   $('#mCap').hidden = !owner(); $('#mCap').value = cur.caption || '';
   $('#mCapRo').hidden = owner(); $('#mCapRo').textContent = cur.caption || 'No caption yet.';
   $('#cName').hidden = owner();
@@ -787,7 +816,7 @@ function renderFeed() {
 function closeModal() { $('#modal').classList.remove('on'); $('#mVid').innerHTML = ''; cur = null; render(); }
 
 // ---------- Events ----------
-$('#file').onchange = e => { addFiles(e.target.files, upDate); e.target.value = ''; };
+$('#file').onchange = e => { addFiles(e.target.files, upDate, upInto); upInto = null; e.target.value = ''; };
 $('#tGrid').onclick = () => { view = 'grid'; render(); };
 $('#tCal').onclick = () => { view = 'cal'; render(); };
 $('#tPool').onclick = () => { view = 'pools'; render(); };
@@ -800,13 +829,14 @@ V.addEventListener('submit', async e => {
 V.addEventListener('click', async e => {
   const pr = e.target.closest('[data-prm]');
   if (pr) { const gone = pools.filter(p => norm(p.name) === pr.dataset.prm); for (const p of gone) await sb.from('pools').delete().eq('id', p.id); pools = pools.filter(p => !gone.includes(p)); render(); return; }
-  const vd = e.target.closest('[data-vdel]');
+  const vd = e.target.closest('[data-vdel],[data-pdel]');
   if (vd) {
-    if (!vd.dataset.armed) { vd.dataset.armed = '1'; vd.classList.add('arm'); vd.textContent = 'Delete?'; setTimeout(() => { if (vd.isConnected && vd.dataset.armed) { delete vd.dataset.armed; vd.classList.remove('arm'); vd.innerHTML = TRASH; } }, 2500); return; }
-    const p = posts.find(x => x.id === vd.dataset.vdel); if (p) { await deletePost(p); render(); } return;
+    const whole = !!vd.dataset.pdel;
+    if (!vd.dataset.armed) { vd.dataset.armed = '1'; vd.classList.add('arm'); vd.textContent = whole ? 'Delete all?' : 'Remove video?'; setTimeout(() => { if (vd.isConnected && vd.dataset.armed) { delete vd.dataset.armed; vd.classList.remove('arm'); vd.innerHTML = TRASH; } }, 2500); return; }
+    const p = posts.find(x => x.id === (vd.dataset.vdel || vd.dataset.pdel)); if (p) { await (whole ? deletePost(p) : removeVideo(p)); render(); } return;
   }
   const u = e.target.closest('[data-up]');
-  if (u && owner()) { if (!tokValid()) { try { await connectDrive(); toast('Drive connected. Tap Upload again to pick your video.', true); } catch (err) {} return; } upDate = u.dataset.up; $('#file').click(); return; }
+  if (u && owner()) { if (!tokValid()) { try { await connectDrive(); toast('Drive connected. Tap Upload again to pick your video.', true); } catch (err) {} return; } upDate = u.dataset.up; upInto = u.dataset.into || null; $('#file').click(); return; }
   if (e.target.closest('select,input,textarea')) return;
   const o = e.target.closest('[data-open]'); if (o) openPost(o.dataset.open);
 });
@@ -867,8 +897,8 @@ $('#feed').addEventListener('click', async e => {
 let armed = false;
 $('#mDel').onclick = async () => {
   if (!cur) return;
-  if (!armed) { armed = true; $('#mDel').textContent = 'Tap again to delete'; setTimeout(() => { armed = false; $('#mDel').textContent = 'Delete video'; }, 2500); return; }
-  armed = false; $('#mDel').textContent = 'Delete video'; await deletePost(cur); closeModal();
+  if (!armed) { armed = true; $('#mDel').textContent = 'Tap again to remove video'; setTimeout(() => { armed = false; $('#mDel').textContent = 'Delete video'; }, 2500); return; }
+  armed = false; $('#mDel').textContent = 'Delete video'; await removeVideo(cur); closeModal();
 };
 
 // Refresh when coming back to the tab, to pick up client comments and approvals
