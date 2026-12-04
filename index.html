@@ -585,6 +585,13 @@ async function setStatus(p, s) {
   else { const { error } = await sb.rpc('client_set_status', { p_token: shareToken, p_post: p.id, p_status: s }); if (error) fail('Could not save', error); else toast('Status updated: ' + ST.find(x => x[0] === s)[1], true); }
 }
 
+async function setPub(p, v) {
+  if (owner()) return savePost(p, { pub: v });
+  p.pub = v;
+  const { error } = await sb.rpc('client_set_pub', { p_token: shareToken, p_post: p.id, p_pub: v });
+  if (error) fail('Could not save', error); else toast('Posting status updated: ' + PS.find(x => x[0] === v)[1], true);
+}
+
 // ---------- Upload ----------
 async function addFiles(files, date, intoId) {
   if (!owner()) return;
@@ -794,7 +801,7 @@ const selHtml = (opts, val, attr, label) => { const v = opts.some(x => x[0] === 
 const staticPill = (opts, val) => { const o = opts.find(x => x[0] === val); return o && val ? '<span class="pill static ' + val + '">' + o[1] + '</span>' : ''; };
 function statusBtns(p) {
   let h = selHtml(ST, p.status, 'data-pill="' + esc(p.id) + '"', 'Status');
-  if (p.status === 'approved') h += owner() ? selHtml(PS, p.pub || '', 'data-ppill="' + esc(p.id) + '"', 'Posting status') : staticPill(PS, p.pub);
+  if (p.status === 'approved') h += selHtml(PS, p.pub || '', 'data-ppill="' + esc(p.id) + '"', 'Posting status');
   if (owner()) h += '<input class="lbl" data-lbl="' + esc(p.id) + '" list="poolNames" autocomplete="off" value="' + esc(p.label || '') + '" placeholder="Pool name…" aria-label="Pool"><small class="pw" data-pw="' + esc(p.id) + '" hidden></small>';
   return h;
 }
@@ -924,7 +931,7 @@ V.addEventListener('change', e => {
   if (ds.dnote) { recDay(ds.dnote, 'note', t.dataset.orig, t.value); t.dataset.orig = t.value; return; }
   if (ds.dppill) { recDay(ds.dppill, 'pub', days[ds.dppill]?.pub || '', t.value); saveDay(ds.dppill, { pub: t.value }); render(); return; }
   if (ds.dpill) { recDay(ds.dpill, 'status', days[ds.dpill]?.status || 'pending', t.value); saveDay(ds.dpill, { status: t.value }); render(); return; }
-  if (ds.ppill) { const p = findPost(ds.ppill); if (p) { if (owner()) recPost(p, 'pub', p.pub || '', t.value); savePost(p, { pub: t.value }); render(); } return; }
+  if (ds.ppill) { const p = findPost(ds.ppill); if (p) { if (owner()) recPost(p, 'pub', p.pub || '', t.value); setPub(p, t.value); render(); } return; }
   if (ds.pill) { const p = findPost(ds.pill); if (p) { if (owner()) recPost(p, 'status', p.status, t.value); setStatus(p, t.value); render(); } }
 });
 V.addEventListener('input', e => {
@@ -944,7 +951,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && cur) close
 $('#mSt').addEventListener('change', e => {
   const t = e.target; if (!cur) return;
   if (t.classList.contains('lbl')) { if (owner()) { recPost(cur, 'label', t.dataset.orig, t.value); t.dataset.orig = t.value; } dupToast(t); return; }
-  if (t.dataset.ppill) { recPost(cur, 'pub', cur.pub || '', t.value); savePost(cur, { pub: t.value }); paintStatus(); return; }
+  if (t.dataset.ppill) { if (owner()) recPost(cur, 'pub', cur.pub || '', t.value); setPub(cur, t.value); paintStatus(); return; }
   if (t.dataset.pill) { if (owner()) recPost(cur, 'status', cur.status, t.value); setStatus(cur, t.value); paintStatus(); }
 });
 $('#mSt').addEventListener('input', e => { if (!cur || !e.target.dataset.lbl) return; const p = cur; p.label = e.target.value; refreshWarn(); debounce('l' + p.id, () => savePost(p, { label: p.label })); });
