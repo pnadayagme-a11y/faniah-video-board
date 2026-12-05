@@ -8,7 +8,7 @@ create extension if not exists pgcrypto;
 
 create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
-  display_name text not null default 'Faniah',
+  display_name text not null default '',
   bio text not null default 'Video editor · content calendar',
   avatar text,            -- small JPEG data URL
   cover text,             -- JPEG data URL
