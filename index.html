@@ -637,7 +637,7 @@ async function addFiles(files, date, intoId) {
       const target = n === 0 ? into : null;
       const id = target ? target.id : crypto.randomUUID();
       let thumb = null;
-      try { const blob = await makeSprite(f); const path = user.id + '/' + id + '.jpg'; const r = await sb.storage.from('thumbs').upload(path, blob, { contentType: 'image/jpeg', upsert: true }); if (!r.error) thumb = path; } catch (e) { console.warn('preview', e); }
+      try { const blob = await makeSprite(f); const path = user.id + '/' + id + '-' + fileId + '.jpg'; const r = await sb.storage.from('thumbs').upload(path, blob, { contentType: 'image/jpeg', upsert: true }); if (!r.error) thumb = path; } catch (e) { console.warn('preview', e); }
       if (target) {
         const fields = { drive_file_id: fileId, file_name: f.name, mime: f.type || null, thumb_path: thumb };
         const { error } = await sb.from('posts').update(fields).eq('id', target.id);
@@ -818,7 +818,7 @@ function renderPools() {
 
 // ---------- Rendering ----------
 function thumbUrl(p) {
-  if (p.thumb_path) return sb.storage.from('thumbs').getPublicUrl(p.thumb_path).data.publicUrl;
+  if (p.thumb_path) return sb.storage.from('thumbs').getPublicUrl(p.thumb_path).data.publicUrl + '?v=' + encodeURIComponent(p.drive_file_id || '');
   if (p.drive_file_id) return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(p.drive_file_id) + '&sz=w400';
   return '';
 }
