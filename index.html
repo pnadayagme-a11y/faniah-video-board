@@ -751,7 +751,9 @@ async function deletePost(p) {
 function uses() {
   const a = [];
   posts.forEach(p => { const k = norm(p.label); if (k) a.push({ id: p.id, key: k, name: p.label.trim(), date: p.date }); });
-  Object.entries(days).forEach(([d, e]) => { const k = norm(e.label); if (k) a.push({ id: 'd:' + d, key: k, name: String(e.label).trim(), date: d }); });
+  // A day's own pool box is hidden once the day has a card, so a leftover day label must not count
+  const has = new Set(posts.map(p => p.date));
+  Object.entries(days).forEach(([d, e]) => { const k = norm(e.label); if (k && !has.has(d)) a.push({ id: 'd:' + d, key: k, name: String(e.label).trim(), date: d }); });
   return a;
 }
 function refreshWarn() {
