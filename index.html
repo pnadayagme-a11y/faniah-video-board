@@ -109,6 +109,13 @@ button{cursor:pointer}
 .empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
 .modal.on{display:flex}
+.dn .acts{display:flex;gap:6px}
+.dmenu{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--soft);font-size:16px;line-height:1;padding:0;color:var(--ink)}
+.dbox{background:var(--panel);border-radius:12px;padding:22px;width:min(380px,100%);display:grid;gap:10px}
+.dbox h3{margin:0}.dbox p{margin:0;color:var(--mute);font-size:14px}
+.dbox input[type=date]{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.dbox .dmb{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}.dbox .dmb .btn{flex:1}
+.dbox .warn{color:var(--no)}
 .box{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);width:min(1000px,100%);height:min(660px,calc(100vh - 40px));background:var(--panel);border-radius:12px;overflow:hidden}
 .box .vid{background:#000;display:flex;align-items:center}
 .box .vid video{width:100%;max-height:100%}
@@ -286,6 +293,17 @@ button{cursor:pointer}
   </div>
 </div>
 
+<div class="modal" id="dMenu" role="dialog" aria-modal="true" aria-labelledby="dmT">
+  <div class="dbox">
+    <h3 id="dmT">Day</h3>
+    <p>Moves or copies everything on this day: videos, notes, statuses and pools.</p>
+    <label for="dmDate"><b>Other date</b></label>
+    <input type="date" id="dmDate">
+    <p id="dmHint"></p>
+    <div class="dmb"><button class="btn" id="dmSwap">Swap days</button><button class="btn" id="dmCopy">Copy to date</button></div>
+    <button class="btn ghost" id="dmX">Cancel</button>
+  </div>
+</div>
 <datalist id="poolNames"></datalist>
 <div class="toast" id="toast" role="alert" aria-live="assertive"></div>
 
@@ -747,6 +765,98 @@ async function deletePost(p) {
   toast('Card deleted. Press Undo to bring it back.', true);
 }
 
+// ---------- Swap / copy a whole day ----------
+const dayFilled = d => !!(d && (d.note || d.label || d.pub || (d.status && d.status !== 'pending')));
+const hasStuff = k => posts.some(p => p.date === k) || dayFilled(days[k]);
+async function putDay(k, d) {
+  clearTimeout(timers['day' + k]);
+  if (dayFilled(d)) {
+    days[k] = { note: d.note || '', status: d.status || 'pending', pub: d.pub || '', label: d.label || '', date: k };
+    const { error } = await sb.from('day_entries').upsert({ board_id: board.id, date: k, note: days[k].note, status: days[k].status, pub: days[k].pub, label: days[k].label });
+    if (error) throw error;
+  } else {
+    delete days[k];
+    const { error } = await sb.from('day_entries').delete().eq('board_id', board.id).eq('date', k);
+    if (error) throw error;
+  }
+}
+async function swapDays(a, b) {
+  const pa = posts.filter(p => p.date === a), pb = posts.filter(p => p.date === b);
+  const da = days[a] ? { ...days[a] } : null, db = days[b] ? { ...days[b] } : null;
+  if (pa.length) { const { error } = await sb.from('posts').update({ date: b }).in('id', pa.map(p => p.id)); if (error) throw error; pa.forEach(p => p.date = b); }
+  if (pb.length) { const { error } = await sb.from('posts').update({ date: a }).in('id', pb.map(p => p.id)); if (error) throw error; pb.forEach(p => p.date = a); }
+  await putDay(a, db); await putDay(b, da);
+}
+async function copyDay(a, b) {
+  const src = posts.filter(p => p.date === a).sort((x, y) => String(x.added).localeCompare(String(y.added)));
+  const made = [];
+  let prevB, dayChanged = false;
+  if (src.some(p => p.drive_file_id) && !tokValid()) throw new Error('Click "Connect Google Drive" first, then copy again');
+  const folder = src.some(p => p.drive_file_id) ? await ensureFolder() : null;
+  for (const p of src) {
+    const id = crypto.randomUUID(); let fileId = null, thumb = null;
+    if (p.drive_file_id) {
+      fileId = (await gfetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(p.drive_file_id) + '/copy?fields=id', { method: 'POST', body: JSON.stringify({ parents: [folder], ...(p.file_name ? { name: p.file_name } : {}) }) })).id;
+      await driveShare(fileId);
+    }
+    if (p.thumb_path) { const path = user.id + '/' + id + '-' + (fileId || 'copy') + '.jpg'; const r = await sb.storage.from('thumbs').copy(p.thumb_path, path); if (!r.error) thumb = path; }
+    const row = { id, board_id: board.id, date: b, caption: p.caption || '', status: p.status || 'pending', pub: p.pub || '', label: p.label || '',
+      drive_file_id: fileId, file_name: fileId ? p.file_name : null, mime: fileId ? p.mime : null, thumb_path: thumb };
+    const { data, error } = await sb.from('posts').insert(row).select().single();
+    if (error) { if (fileId) await trashFile(fileId, true); throw error; }
+    posts.push({ ...data, comments: [] }); made.push(data.id);
+  }
+  if (!src.length && dayFilled(days[a])) { prevB = days[b] ? { ...days[b] } : null; await putDay(b, days[a]); dayChanged = true; }
+  return { made, prevB, dayChanged };
+}
+async function undoCopy(r, b) {
+  for (const id of r.made) await delPostRaw(id);
+  if (r.dayChanged) await putDay(b, r.prevB);
+}
+let dmFrom = null, dmBusy = false;
+function openDayMenu(k) {
+  dmFrom = k; $('#dmT').textContent = nice(k) + ' (' + WD[parse(k).getDay()] + ')';
+  $('#dmDate').value = ''; dmCheck(); $('#dMenu').classList.add('on'); $('#dmDate').focus();
+}
+function closeDayMenu() { $('#dMenu').classList.remove('on'); dmFrom = null; }
+function dmCheck() {
+  const t = $('#dmDate').value, h = $('#dmHint'); let msg = '', bad = !t;
+  if (t && t === dmFrom) { msg = 'Pick a different date.'; bad = true; }
+  else if (t && parse(t).getDay() === 2) { msg = 'Tuesdays are hidden on the calendar. Pick another day.'; bad = true; }
+  else if (t) msg = hasStuff(t) ? nice(t) + ' already has content. Swap trades the two days. Copy adds to it.' : nice(t) + ' is empty.';
+  h.textContent = msg; h.classList.toggle('warn', bad && !!t);
+  $('#dmSwap').disabled = $('#dmCopy').disabled = bad || dmBusy;
+  $('#dmCopy').disabled = $('#dmCopy').disabled || !hasStuff(dmFrom);
+}
+$('#dmDate').addEventListener('input', dmCheck);
+$('#dmX').onclick = closeDayMenu;
+$('#dMenu').addEventListener('click', e => { if (e.target.id === 'dMenu') closeDayMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && dmFrom) closeDayMenu(); });
+async function dmRun(kind) {
+  const a = dmFrom, b = $('#dmDate').value; if (!a || !b || dmBusy) return;
+  dmBusy = true; $('#dmSwap').disabled = $('#dmCopy').disabled = true;
+  $(kind === 'swap' ? '#dmSwap' : '#dmCopy').textContent = kind === 'swap' ? 'Swapping…' : 'Copying…';
+  try {
+    if (kind === 'swap') {
+      await swapDays(a, b);
+      rec('Swap ' + nice(a) + ' and ' + nice(b), () => swapDays(a, b), () => swapDays(a, b));
+      toast('Swapped ' + nice(a) + ' and ' + nice(b), true);
+    } else {
+      const r = await copyDay(a, b);
+      rec('Copy ' + nice(a) + ' to ' + nice(b), () => undoCopy(r, b), async () => Object.assign(r, await copyDay(a, b)));
+      toast('Copied ' + nice(a) + ' to ' + nice(b), true);
+    }
+    closeDayMenu();
+  } catch (e) { fail(kind === 'swap' ? 'Could not swap the days' : 'Could not copy the day', e); }
+  finally {
+    dmBusy = false; $('#dmSwap').textContent = 'Swap days'; $('#dmCopy').textContent = 'Copy to date';
+    if (dmFrom) dmCheck();
+    render();
+  }
+}
+$('#dmSwap').onclick = () => dmRun('swap');
+$('#dmCopy').onclick = () => dmRun('copy');
+
 // ---------- Pools ----------
 function uses() {
   const a = [];
@@ -877,7 +987,7 @@ function renderCal() {
       else inner = days[k]?.note ? '<p class="ro mute">' + esc(days[k].note) + '</p>' : '';
     }
     html += '<div class="day' + (d.getMonth() !== m ? ' out' : '') + (k === today ? ' today' : '') + '" data-day="' + k + '"><div class="dn"><span>' + d.getDate() + ' <span class="wd">' + WD[d.getDay()] + '</span></span>' +
-      (owner() && (list.length || ups.length) ? '<button class="add" data-up="' + k + '" aria-label="Add another video">+</button>' : '') + '</div>' + inner + '</div>';
+      (owner() ? '<span class="acts">' + ((list.length || ups.length) ? '<button class="add" data-up="' + k + '" aria-label="Add another video">+</button>' : '') + '<button class="dmenu" data-dmenu="' + k + '" aria-label="Swap or copy this day" title="Swap or copy this day">⇄</button></span>' : '') + '</div>' + inner + '</div>';
   }
   $('#view').innerHTML = html + '</div></div>';
   $('#prev').onclick = () => { calM = new Date(y, m - 1, 1); render(); };
@@ -940,6 +1050,8 @@ V.addEventListener('click', async e => {
     if (!vd.dataset.armed) { vd.dataset.armed = '1'; vd.classList.add('arm'); vd.textContent = whole ? 'Delete all?' : 'Remove video?'; setTimeout(() => { if (vd.isConnected && vd.dataset.armed) { delete vd.dataset.armed; vd.classList.remove('arm'); vd.innerHTML = TRASH; } }, 2500); return; }
     const p = posts.find(x => x.id === (vd.dataset.vdel || vd.dataset.pdel)); if (p) { await (whole ? deletePost(p) : removeVideo(p)); render(); } return;
   }
+  const dm = e.target.closest('[data-dmenu]');
+  if (dm && owner()) { openDayMenu(dm.dataset.dmenu); return; }
   const u = e.target.closest('[data-up]');
   if (u && owner()) { if (!tokValid()) { try { await connectDrive(); toast('Drive connected. Tap Upload again to pick your video.', true); } catch (err) {} return; } upDate = u.dataset.up; upInto = u.dataset.into || null; $('#file').click(); return; }
   if (e.target.closest('select,input,textarea')) return;
