@@ -152,6 +152,10 @@ span.cdone{cursor:default}
 .ft .row{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:13px}
 .ft .row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ft .row button{background:none;border:0;color:var(--acc);font-size:13px;min-height:32px;flex:none}
+/* The whole details side scrolls, so long captions never hide comments. The comment box stays pinned at the bottom. */
+.side{min-height:0;overflow-y:auto}
+.feed{flex:none;overflow:visible}
+.ft{position:sticky;bottom:0;margin-top:auto;background:var(--panel);z-index:2}
 .pollhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .lnk{background:none;border:0;color:var(--acc);font-weight:600;font-size:14px;min-height:32px;padding:0}
 .poll,.pform{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:6px}
@@ -277,6 +281,7 @@ span.cdone{cursor:default}
   .box .vid iframe{height:100%}
   .side{flex:1;min-height:0;overflow-y:auto;border-left:0}
   .feed{flex:none;overflow:visible}
+  .ft{position:static}
   .box.full .vid{height:calc(100vh - 52px);height:calc(100dvh - 52px)}
   .box.full .side{display:none}
   .vexp{display:flex;position:fixed;top:6px;left:10px;background:rgba(255,255,255,.14)}
