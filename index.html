@@ -137,6 +137,11 @@ button{cursor:pointer}
 .cm .mini{width:28px;height:28px;font-size:13px;background:var(--soft);color:var(--ink)}
 .cm p{margin:0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
 .cm small{display:block;color:var(--mute);font-size:13px}
+.cdone{display:inline-flex;align-items:center;margin-top:6px;border:1px solid var(--line);background:var(--panel);color:var(--mute);border-radius:20px;font-size:13px;font-weight:600;padding:5px 12px;min-height:32px;cursor:pointer}
+span.cdone{cursor:default}
+.cdone.on{background:#dcfce7;border-color:#bbf7d0;color:#15803d}
+.cm.isdone p{color:var(--mute)}
+.cdn{color:#15803d;font-weight:600;margin-left:6px}
 .cm .del{margin-left:auto;background:none;border:0;color:var(--mute);font-size:13px;align-self:start}
 .ft{border-top:1px solid var(--line);padding:10px 14px;display:grid;gap:8px}
 .ft form{display:flex;gap:8px;flex-wrap:wrap}
@@ -807,7 +812,7 @@ async function restorePost(snap, comments) {
   const { comments: _c, ...row } = snap;
   const { data, error } = await sb.from('posts').insert(row).select().single(); if (error) throw error;
   let cs = [];
-  if (comments.length) { const r = await sb.from('comments').insert(comments.map(({ id, post_id, by_name, body, from_owner, created_at }) => ({ id, post_id, by_name, body, from_owner, created_at }))).select(); if (r.error) throw r.error; cs = r.data.sort((a, b) => a.created_at.localeCompare(b.created_at)); }
+  if (comments.length) { const r = await sb.from('comments').insert(comments.map(({ id, post_id, by_name, body, from_owner, created_at, done }) => ({ id, post_id, by_name, body, from_owner, created_at, done: !!done }))).select(); if (r.error) throw r.error; cs = r.data.sort((a, b) => a.created_at.localeCompare(b.created_at)); }
   posts.push({ ...data, comments: cs });
 }
 // Removes only the video. Caption, statuses, pool and comments stay on the card.
@@ -1090,10 +1095,14 @@ function openPost(id) {
 }
 function paintStatus() { $('#mSt').innerHTML = statusBtns(cur); refreshWarn(); }
 function renderFeed() {
-  let html = '<h3>Comments (' + cur.comments.length + ')</h3>';
+  const asks = cur.comments.filter(c => !c.from_owner || c.done), nd = asks.filter(c => c.done).length;
+  let html = '<h3>Comments (' + cur.comments.length + ')' + (nd ? ' <span class="cdn">\u2713 ' + nd + ' of ' + asks.length + ' done</span>' : '') + '</h3>';
   html += cur.comments.length ? cur.comments.map(c => {
     const when = new Date(c.created_at), w = isNaN(when) ? '' : nice(ymd(when)) + ', ' + pad(when.getHours()) + ':' + pad(when.getMinutes());
-    return '<div class="cm"><span class="mini">' + esc((c.by_name || '?')[0].toUpperCase()) + '</span><div><p><b>' + esc(c.by_name) + '</b><br>' + esc(c.body) + '</p><small>' + esc(w) + '</small></div>' + (owner() ? '<button class="del" data-del="' + esc(c.id) + '">Remove</button>' : '') + '</div>';
+    const tick = c.from_owner && !c.done ? '' : owner()
+      ? '<button type="button" class="cdone' + (c.done ? ' on' : '') + '" data-done="' + esc(c.id) + '" aria-pressed="' + !!c.done + '">' + (c.done ? '\u2713 Done' : 'Mark done') + '</button>'
+      : (c.done ? '<span class="cdone on">\u2713 Done</span>' : '');
+    return '<div class="cm' + (c.done ? ' isdone' : '') + '"><span class="mini">' + esc((c.by_name || '?')[0].toUpperCase()) + '</span><div><p><b>' + esc(c.by_name) + '</b><br>' + esc(c.body) + '</p><small>' + esc(w) + '</small>' + tick + '</div>' + (owner() ? '<button class="del" data-del="' + esc(c.id) + '">Remove</button>' : '') + '</div>';
   }).join('') : '<p style="margin:0;color:var(--mute);font-size:14px">No comments yet.</p>';
   $('#feed').innerHTML = html;
 }
@@ -1183,13 +1192,28 @@ $('#cForm').addEventListener('submit', async e => {
   p.comments.push(c); $('#cIn').value = '';
   if (cur === p) { renderFeed(); const f = $('#feed'); f.scrollTop = f.scrollHeight; }
 });
+// Faniah ticks a comment once the revision is fixed. Clients see the tick too.
+async function setDone(pid, cid, val) {
+  const { error } = await sb.from('comments').update({ done: val }).eq('id', cid);
+  if (error) throw error;
+  const p = findPost(pid), c = p && p.comments.find(x => x.id === cid); if (c) c.done = val;
+  if (cur && cur.id === pid) renderFeed();
+}
 $('#feed').addEventListener('click', async e => {
+  const did = e.target.dataset.done;
+  if (did && cur && owner()) {
+    const pid = cur.id, c = cur.comments.find(x => x.id === did); if (!c) return;
+    const val = !c.done;
+    try { await setDone(pid, did, val); } catch (err) { return fail('Could not update comment', err); }
+    rec(val ? 'Mark done' : 'Unmark done', () => setDone(pid, did, !val), () => setDone(pid, did, val));
+    return;
+  }
   const id = e.target.dataset.del; if (!id || !cur || !owner()) return;
   const c = cur.comments.find(x => x.id === id), pid = cur.id;
   const { error } = await sb.from('comments').delete().eq('id', id);
   if (error) return fail('Could not remove comment', error);
   cur.comments = cur.comments.filter(x => x.id !== id); renderFeed();
-  if (c) rec('Delete comment', async () => { const { data, error } = await sb.from('comments').insert({ id: c.id, post_id: pid, by_name: c.by_name, body: c.body, from_owner: c.from_owner, created_at: c.created_at }).select().single(); if (error) throw error; const p = findPost(pid); if (p) { p.comments.push(data); p.comments.sort((a, b) => a.created_at.localeCompare(b.created_at)); } },
+  if (c) rec('Delete comment', async () => { const { data, error } = await sb.from('comments').insert({ id: c.id, post_id: pid, by_name: c.by_name, body: c.body, from_owner: c.from_owner, created_at: c.created_at, done: !!c.done }).select().single(); if (error) throw error; const p = findPost(pid); if (p) { p.comments.push(data); p.comments.sort((a, b) => a.created_at.localeCompare(b.created_at)); } },
     async () => { const { error } = await sb.from('comments').delete().eq('id', c.id); if (error) throw error; const p = findPost(pid); if (p) p.comments = p.comments.filter(x => x.id !== c.id); });
 });
 let armed = false;

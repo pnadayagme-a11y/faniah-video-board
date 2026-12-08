@@ -47,8 +47,10 @@ create table if not exists public.comments (
   by_name text not null check (char_length(by_name) between 1 and 60),
   body text not null check (char_length(body) between 1 and 2000),
   from_owner boolean not null default false,
+  done boolean not null default false,
   created_at timestamptz not null default now()
 );
+alter table public.comments add column if not exists done boolean not null default false;
 create index if not exists comments_post_idx on public.comments (post_id, created_at);
 
 create table if not exists public.day_entries (
@@ -125,7 +127,7 @@ begin
         'id', p.id, 'date', p.date, 'caption', p.caption, 'status', p.status, 'pub', p.pub,
         'drive_file_id', p.drive_file_id, 'file_name', p.file_name, 'thumb_path', p.thumb_path, 'added', p.added,
         'comments', coalesce((select json_agg(json_build_object('id', c.id, 'by_name', c.by_name, 'body', c.body,
-                       'from_owner', c.from_owner, 'created_at', c.created_at) order by c.created_at)
+                       'from_owner', c.from_owner, 'done', c.done, 'created_at', c.created_at) order by c.created_at)
                      from public.comments c where c.post_id = p.id), '[]'::json)
       ) order by p.date, p.added)
       from public.posts p where p.board_id = b.id), '[]'::json),
