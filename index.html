@@ -214,6 +214,21 @@ button{cursor:pointer}
 .appbar{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}
 .abr{font-size:13px;color:var(--mute);font-weight:600;border:1px solid var(--line);border-radius:20px;padding:4px 12px}
 .abr:empty{display:none}
+.bellw{position:relative;margin-left:auto}
+.abr:not(:empty)+.bellw{margin-left:8px}
+.bell{position:relative;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink,#222);display:grid;place-items:center;padding:0;cursor:pointer}
+.bell.on{color:#ff3b5c;border-color:#ffc2cd}
+.bn{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ff3b5c;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;border:2px solid var(--bg,#fff)}
+.bpanel{position:absolute;right:0;top:50px;width:340px;max-width:calc(100vw - 24px);max-height:70vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.16);z-index:40}
+.bph{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
+.bph button{border:0;background:none;color:#ff3b5c;font-weight:600;font-size:13px;cursor:pointer;padding:4px}
+.bitem{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 14px;cursor:pointer;font:inherit;color:inherit}
+.bitem:hover{background:rgba(255,59,92,.05)}
+.bitem b{font-size:14px}.bitem .bw{display:block;font-size:12px;color:var(--mute);margin:2px 0 4px}
+.bitem .bt{display:block;font-size:14px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.bnone{padding:22px 14px;text-align:center;color:var(--mute);font-size:14px}
+.th .cc.new{background:#ff3b5c}
+.nnew{position:absolute;left:5px;top:5px;background:#ff3b5c;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;letter-spacing:.02em;pointer-events:none}
 #login{grid-template-rows:auto auto;align-content:center;gap:14px}
 #login .logo{margin-bottom:6px}
 .ltag{text-align:center;color:var(--mute);font-size:14px;margin:0}
@@ -229,6 +244,7 @@ button{cursor:pointer}
 .calnone{text-align:center;color:var(--mute);padding:28px 12px;margin:0}
 @media(max-width:700px){
   .wrap{padding:14px 12px 40px}
+  .bpanel{position:fixed;left:12px;right:12px;top:62px;width:auto;max-width:none}
   .appbar .logo{font-size:16px}.appbar .logo svg{width:28px;height:28px}
   .cover{height:110px;border-radius:12px}
   .prof{gap:10px 14px;padding-left:4px;align-items:flex-start}
@@ -285,7 +301,7 @@ button{cursor:pointer}
 <div class="loading" id="loading">Loading board…</div>
 
 <div class="wrap" id="app" hidden>
-  <div class="appbar"><span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4d6d"/><stop offset="1" stop-color="#ffb347"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg2)"/><rect x="7" y="9" width="18" height="14" rx="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M14 13v6l5-3z" fill="#fff"/></svg><b>ReelBoard <i>Studio</i></b></span><span class="abr" id="abr"></span></div>
+  <div class="appbar"><span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4d6d"/><stop offset="1" stop-color="#ffb347"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg2)"/><rect x="7" y="9" width="18" height="14" rx="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M14 13v6l5-3z" fill="#fff"/></svg><b>ReelBoard <i>Studio</i></b></span><span class="abr" id="abr"></span><div class="bellw" id="bellw" hidden><button class="bell" id="bell" type="button" aria-label="New comments" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bn" id="bellN" hidden></span></button><div class="bpanel" id="bpanel" hidden></div></div></div>
   <div class="cover" id="cover"><div class="cvb" id="cvb"><button id="cvDel" hidden>Remove</button><button id="cvBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="cvLbl">Add cover</span></button></div><input type="file" id="cvf" accept="image/*" hidden></div>
   <header class="prof">
     <button class="av" id="avBtn" aria-label="Change profile picture" title="Change profile picture"><span id="avImg"></span><i class="cam" id="avCam" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></i></button><input type="file" id="pfp" accept="image/*" hidden>
@@ -457,7 +473,7 @@ function showLogin() { $('#loading').hidden = true; $('#app').hidden = true; $('
 function showApp() {
   $('#loading').hidden = true; $('#login').hidden = true; $('#app').hidden = false;
   document.body.classList.toggle('is-client', !owner());
-  $('#bbar').hidden = !owner(); $('#tPool').hidden = !owner(); $('#pby').hidden = owner(); $('#abr').textContent = owner() ? '' : 'Shared board';
+  $('#bbar').hidden = !owner(); $('#tPool').hidden = !owner(); $('#pby').hidden = owner(); $('#abr').textContent = owner() ? '' : 'Shared board'; $('#bellw').hidden = !owner(); if (owner()) startAlerts();
   $('#cvb').hidden = !owner(); $('#avCam').hidden = !owner(); $('#avBtn').disabled = !owner();
   $('#avBtn').style.cursor = owner() ? '' : 'default';
   paintProfile(); paintBoards(); paintDrive(); render();
@@ -994,14 +1010,14 @@ function dayStatus(k) {
 function vidBox(p) {
   const u = thumbUrl(p);
   const top = !p.drive_file_id
-    ? (owner() ? '<div class="thw"><button class="slot" data-up="' + esc(p.date) + '" data-into="' + esc(p.id) + '">' + UP + '<span>Upload new video</span></button><button class="vdel" data-pdel="' + esc(p.id) + '" aria-label="Delete this card and its details" title="Delete card and details">' + TRASH + '</button></div>'
+    ? (owner() ? '<div class="thw"><button class="slot" data-up="' + esc(p.date) + '" data-into="' + esc(p.id) + '">' + UP + '<span>Upload new video</span></button>' + (hasNew(p.id) ? '<button class="nnew" data-open="' + esc(p.id) + '" style="pointer-events:auto;border:0;cursor:pointer">New</button>' : '') + '<button class="vdel" data-pdel="' + esc(p.id) + '" aria-label="Delete this card and its details" title="Delete card and details">' + TRASH + '</button></div>'
                 : '<div class="slot nov" data-open="' + esc(p.id) + '">Video coming soon' + (p.comments.length ? ' \u00b7 ' + p.comments.length + ' comments' : '') + '</div>')
     : null;
   const vcls = 'vbox st-' + esc(p.status || 'pending') + (p.status === 'approved' && p.pub === 'published' ? ' pub-published' : '');
   if (top) return '<div class="' + vcls + '">' + top +
     (owner() ? '<textarea class="note" data-note="' + esc(p.id) + '" placeholder="Add a note\u2026" aria-label="Note">' + esc(p.caption) + '</textarea>' : (p.caption ? '<p class="ro">' + esc(p.caption) + '</p>' : '')) +
     statusBtns(p) + '</div>';
-  return '<div class="' + vcls + '"><div class="thw"><button class="th" data-open="' + esc(p.id) + '" aria-label="Open video"><span class="timg' + (p.thumb_path ? ' spr' : '') + '"' + (u ? ' style="background-image:url(\'' + esc(u) + '\')"' : '') + '></span><span class="play" aria-hidden="true">▶</span><span class="cc">' + CHAT + p.comments.length + '</span></button>' +
+  return '<div class="' + vcls + '"><div class="thw"><button class="th" data-open="' + esc(p.id) + '" aria-label="Open video"><span class="timg' + (p.thumb_path ? ' spr' : '') + '"' + (u ? ' style="background-image:url(\'' + esc(u) + '\')"' : '') + '></span><span class="play" aria-hidden="true">▶</span>' + (hasNew(p.id) ? '<span class="nnew">New</span><span class="cc new">' : '<span class="cc">') + CHAT + p.comments.length + '</span></button>' +
     (owner() ? '<button class="vdel" data-vdel="' + esc(p.id) + '" aria-label="Delete video" title="Delete video">' + TRASH + '</button>' : '') + '</div>' +
     (owner() ? '<textarea class="note" data-note="' + esc(p.id) + '" placeholder="Add a note…" aria-label="Note">' + esc(p.caption) + '</textarea>' : (p.caption ? '<p class="ro">' + esc(p.caption) + '</p>' : '')) +
     statusBtns(p) + '</div>';
@@ -1058,6 +1074,7 @@ function renderGrid() {
 // ---------- Video pop-up ----------
 function openPost(id) {
   cur = posts.find(p => p.id === id); if (!cur) return;
+  if (owner()) markSeen(id);
   const vid = $('#mVid'); vid.innerHTML = '';
   if (cur.drive_file_id) { const f = document.createElement('iframe'); f.src = 'https://drive.google.com/file/d/' + encodeURIComponent(cur.drive_file_id) + '/preview'; f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = cur.file_name || 'Video'; vid.appendChild(f); }
   else vid.innerHTML = '<div class="novid">No video yet</div>';
@@ -1182,6 +1199,98 @@ $('#mDel').onclick = async () => {
   armed = false; $('#mDel').textContent = 'Delete video'; await removeVideo(cur); closeModal();
 };
 
+
+// ---------- New comment alerts (owner only) ----------
+// Remembers on this device what Faniah has already seen. Checks for client comments every 30 seconds while the board is open.
+let unread = [], seenMem = null, alertT = null;
+const baseTitle = document.title;
+const tms = t => Date.parse(t) || 0;
+function seen() {
+  if (seenMem) return seenMem;
+  const key = 'vb-seen-' + (user?.id || '');
+  try { seenMem = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+  if (!seenMem || !seenMem.since) { seenMem = { since: new Date().toISOString(), posts: {} }; saveSeen(); }
+  return seenMem;
+}
+function saveSeen() { try { localStorage.setItem('vb-seen-' + (user?.id || ''), JSON.stringify(seenMem)); } catch (e) {} }
+function isNew(c) { const s = seen(), t = s.posts[c.post_id]; return !c.from_owner && tms(c.created_at) > tms(s.since) && (!t || tms(c.created_at) > tms(t)); }
+const hasNew = id => owner() && unread.some(c => c.post_id === id);
+function markSeen(id) {
+  const p = posts.find(x => x.id === id), last = Math.max(Date.now(), ...((p?.comments || []).map(c => tms(c.created_at))), ...unread.filter(c => c.post_id === id).map(c => tms(c.created_at)));
+  seen().posts[id] = new Date(last).toISOString(); saveSeen();
+  if (unread.some(c => c.post_id === id)) { unread = unread.filter(c => c.post_id !== id); paintBell(); }
+}
+function markAll() {
+  const last = Math.max(Date.now(), ...unread.map(c => tms(c.created_at)));
+  seenMem = { since: new Date(last).toISOString(), posts: {} }; saveSeen(); unread = []; paintBell(); render();
+}
+function ago(t) {
+  const m = Math.round((Date.now() - tms(t)) / 60000);
+  if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
+  const h = Math.round(m / 60); if (h < 24) return h + (h === 1 ? ' hr ago' : ' hrs ago');
+  const d = Math.round(h / 24); return d === 1 ? 'yesterday' : d + ' days ago';
+}
+function paintBell() {
+  const n = unread.length;
+  $('#bellN').hidden = !n; $('#bellN').textContent = n > 99 ? '99+' : n; $('#bell').classList.toggle('on', !!n);
+  $('#bell').setAttribute('aria-label', n ? n + ' new comment' + (n > 1 ? 's' : '') : 'No new comments');
+  document.title = (n ? '(' + n + ') ' : '') + baseTitle;
+  if (!$('#bpanel').hidden) paintPanel();
+}
+function paintPanel() {
+  let h = '<div class="bph"><span>New comments</span>' + (unread.length ? '<button type="button" id="bAll">Mark all as read</button>' : '') + '</div>';
+  h += unread.length ? unread.map(c => {
+    const b = boards.find(x => x.id === c.posts?.board_id);
+    return '<button type="button" class="bitem" data-bc="' + esc(c.post_id) + '" data-bb="' + esc(c.posts?.board_id || '') + '" data-bd="' + esc(c.posts?.date || '') + '"><b>' + esc(c.by_name) + '</b>' +
+      '<span class="bw">' + esc(b ? b.name : 'Board') + (c.posts?.date ? ' · ' + esc(nice(String(c.posts.date).slice(0, 10))) + ' video' : '') + ' · ' + ago(c.created_at) + '</span>' +
+      '<span class="bt">' + esc(c.body) + '</span></button>';
+  }).join('') : '<div class="bnone">You’re all caught up. New client comments will show here.</div>';
+  $('#bpanel').innerHTML = h;
+  if ($('#bAll')) $('#bAll').onclick = e => { e.stopPropagation(); markAll(); };
+  $('#bpanel').querySelectorAll('[data-bc]').forEach(el => el.onclick = () => goComment(el.dataset.bc, el.dataset.bb, el.dataset.bd));
+}
+function togglePanel(open) {
+  const on = open ?? $('#bpanel').hidden;
+  $('#bpanel').hidden = !on; $('#bell').setAttribute('aria-expanded', on);
+  if (on) paintPanel();
+}
+async function goComment(postId, boardId, date) {
+  togglePanel(false);
+  if (boardId && board && boardId !== board.id) {
+    const nb = boards.find(b => b.id === boardId);
+    if (nb) { board = nb; clearHist(); await loadBoard(); paintBoards(); }
+  }
+  if (date) { const d = new Date(String(date).slice(0, 10) + 'T00:00:00'); if (!isNaN(d)) calM = new Date(d.getFullYear(), d.getMonth(), 1); }
+  if (view === 'pools') view = 'cal';
+  render();
+  if (posts.some(p => p.id === postId)) openPost(postId); else toast('That video was removed.');
+}
+async function checkComments() {
+  if (!owner() || !user) return;
+  const { data, error } = await sb.from('comments').select('id, post_id, by_name, body, from_owner, created_at, posts!inner(board_id, date)')
+    .eq('from_owner', false).gt('created_at', seen().since).order('created_at', { ascending: false }).limit(100);
+  if (error || !data) return;
+  unread = data.filter(isNew);
+  // Add any new comments to the board that is open, so counts stay right without a reload
+  let changed = false;
+  for (const c of data) {
+    const p = posts.find(x => x.id === c.post_id);
+    if (p && !p.comments.some(x => x.id === c.id)) { const { posts: _p, ...row } = c; p.comments.push(row); p.comments.sort((a, b) => tms(a.created_at) - tms(b.created_at)); changed = true; if (cur && cur.id === p.id) renderFeed(); }
+  }
+  if (cur) markSeen(cur.id);
+  paintBell();
+  const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (!cur && !typing && !uploads.length) render();
+}
+function startAlerts() {
+  if (alertT) return;
+  $('#bell').onclick = e => { e.stopPropagation(); togglePanel(); };
+  $('#bpanel').onclick = e => e.stopPropagation();
+  document.addEventListener('click', () => { if (!$('#bpanel').hidden) togglePanel(false); });
+  checkComments();
+  alertT = setInterval(() => { if (document.visibilityState === 'visible') checkComments(); }, 30000);
+}
+
 // Refresh when coming back to the tab, to pick up client comments and approvals
 let lastLoad = Date.now();
 document.addEventListener('visibilitychange', async () => {
@@ -1189,7 +1298,7 @@ document.addEventListener('visibilitychange', async () => {
   if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   lastLoad = Date.now();
   if (mode === 'client') await loadClient(true);
-  else if (board) { await loadBoard(); render(); }
+  else if (board) { await loadBoard(); render(); checkComments(); }
 });
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && owner() && !$('#app').hidden) location.reload(); });
 
