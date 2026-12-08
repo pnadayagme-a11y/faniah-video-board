@@ -225,6 +225,7 @@ button{cursor:pointer}
 .vexp{display:none;position:absolute;left:10px;top:10px;z-index:3;align-items:center;gap:6px;border:0;border-radius:20px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;font-weight:600;padding:8px 14px;min-height:40px}
 .legend{display:none;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:12px;color:var(--mute);margin:10px 0 0}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.swipe{display:none;font-size:12px;color:var(--mute);margin:-4px 0 6px}
 .calnone{text-align:center;color:var(--mute);padding:28px 12px;margin:0}
 @media(max-width:700px){
   .wrap{padding:14px 12px 40px}
@@ -239,26 +240,12 @@ button{cursor:pointer}
   .tabs{gap:18px;margin:4px 0 10px}
   .calhead{flex-wrap:nowrap;gap:6px}.calhead h2{font-size:20px}
   .calhead .rnd{width:40px;height:40px;flex:none}.calhead .btn{height:40px;padding:0 12px}
-  .calwrap{overflow:visible}
-  .cal{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}
-  .dow{display:none}
-  .day{min-height:90px;padding:5px;gap:5px;border-radius:9px}
-  .dn{font-size:13px;padding:0 2px}.dn .acts{display:none}.dn .wd{display:inline;font-size:12px}
-  .day>.note,.day>.pill,.day>.lbl,.day>.pw,.day>.ro,.day>small{display:none}
-  .vbox{gap:0}
-  .vbox>:not(.thw){display:none}
-  .th{border-radius:5px}
-  .th .play{width:30px;height:30px;font-size:12px}
-  .th .cc{font-size:11px;right:4px;bottom:8px}
-  .vdel{display:none}
-  .slot{min-height:60px;border-radius:6px}.slot span{display:none}.slot svg{width:18px;height:18px}
-  .thw .slot{min-height:120px}
-  .slot.nov{font-size:11px;padding:4px;min-height:120px}
-  .thw::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:0 0 5px 5px;background:#3b82f6}
-  .vbox.st-approved .thw::after{background:#16a34a}
-  .vbox.st-revision .thw::after{background:#f97316}
-  .vbox.pub-published .thw::after{background:#0b7a66}
-  .legend{display:flex}
+  .calwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -12px;padding:0 12px 8px}
+  .cal{grid-template-columns:repeat(6,minmax(142px,1fr));min-width:880px}
+  .day .pill{font-size:11px;letter-spacing:0;padding-left:8px;padding-right:22px;background-position:right 7px center}
+  .day{min-height:0}
+  .slot{min-height:90px}
+  .swipe{display:block}
   .note,.lbl,.ft input,.capbox textarea{font-size:16px}
   .lbl{height:36px}
   .bbar{gap:6px}.bbar label{display:none}.bbar select{flex:1 1 100%;max-width:none}.bbar .btn{height:38px;padding:0 12px;font-size:13px}.bbar .sp{display:none}
@@ -1034,7 +1021,7 @@ function renderCal() {
   const start = new Date(y, m, 1); start.setDate(1 - ((start.getDay() - 3 + 7) % 7));
   const end = new Date(y, m + 1, 0); const cells = Math.ceil((Math.round((end - start) / 864e5) + 1) / 7) * 7;
   const byDay = {}; for (const p of posts) (byDay[p.date] = byDay[p.date] || []).push(p);
-  let html = '<div class="calhead"><h2>' + MON[m] + ' ' + y + '</h2><button class="rnd" id="prev" aria-label="Previous month">‹</button><button class="btn ghost" id="now">Today</button><button class="rnd" id="next" aria-label="Next month">›</button></div><div class="calwrap"><div class="cal">';
+  let html = '<div class="calhead"><h2>' + MON[m] + ' ' + y + '</h2><button class="rnd" id="prev" aria-label="Previous month">‹</button><button class="btn ghost" id="now">Today</button><button class="rnd" id="next" aria-label="Next month">›</button></div><p class="swipe">Swipe left or right to see the whole week \u2194</p><div class="calwrap"><div class="cal">';
   html += COLS.map(i => '<div class="dow">' + WD[i] + '</div>').join('');
   for (let i = 0; i < cells; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); if (d.getDay() === 2) continue;
