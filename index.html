@@ -220,6 +220,52 @@ button{cursor:pointer}
 .pby{text-align:center;color:var(--mute);font-size:13px;margin-top:40px}
 .pby b{color:var(--ink)}
 .loading{min-height:60vh;display:grid;place-items:center;color:var(--mute)}
+
+/* ---- phone layout ---- */
+.vexp{display:none;position:absolute;left:10px;top:10px;z-index:3;align-items:center;gap:6px;border:0;border-radius:20px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;font-weight:600;padding:8px 14px;min-height:40px}
+.calnone{text-align:center;color:var(--mute);padding:28px 12px;margin:0}
+@media(max-width:700px){
+  .wrap{padding:14px 12px 40px}
+  .appbar .logo{font-size:16px}.appbar .logo svg{width:28px;height:28px}
+  .cover{height:110px;border-radius:12px}
+  .prof{gap:10px 14px;padding-left:4px;align-items:flex-start}
+  .prof .av{width:68px;height:68px;margin-top:-34px}
+  .av span{font-size:26px}
+  .pinfo{flex-basis:100%}
+  .pinfo h1,.pinfo h1 .ed{font-size:22px}
+  .stats{gap:4px 14px;font-size:14px}
+  .tabs{gap:18px;margin:4px 0 10px}
+  .calhead{flex-wrap:nowrap;gap:6px}.calhead h2{font-size:20px}
+  .calhead .rnd{width:40px;height:40px;flex:none}.calhead .btn{height:40px;padding:0 12px}
+  .calwrap{overflow:visible}
+  .cal{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .dow,.day.out{display:none}
+  .day{min-height:0;padding:10px;gap:8px}
+  .dn{font-size:15px}.dn .wd{display:inline}
+  .vbox{display:grid;grid-template-columns:112px minmax(0,1fr);gap:6px 10px;align-items:start}
+  .vbox>.thw{grid-row:1 / span 8}
+  .vbox>:not(.thw){grid-column:2}
+  .slot{min-height:52px;flex-direction:row;gap:8px}
+  .slot span{display:inline}
+  .thw .slot{min-height:140px;flex-direction:column}
+  .note,.lbl,.ft input,.capbox textarea{font-size:16px}
+  .lbl{height:36px}
+  body.is-client .day.empty{display:none}
+  .bbar{gap:6px}.bbar label{display:none}.bbar select{flex:1 1 100%;max-width:none}.bbar .btn{height:38px;padding:0 12px;font-size:13px}.bbar .sp{display:none}
+  .modal{padding:0}
+  .box{width:100%;height:100vh;height:100dvh;border-radius:0;display:flex;flex-direction:column;overflow:hidden}
+  .box .vid{flex:none;height:64vh;height:64dvh;align-items:stretch;position:relative}
+  .box .vid iframe{height:100%}
+  .side{flex:1;min-height:0;overflow-y:auto;border-left:0}
+  .feed{flex:none;overflow:visible}
+  .box.full .vid{height:100vh;height:100dvh}
+  .box.full .side{display:none}
+  .vexp{display:flex}
+  .x{top:8px;right:8px;background:rgba(0,0,0,.55);border-radius:50%;z-index:12}
+  .ft #cName{flex:1 1 100%}
+  .feed{padding:12px}
+  .ptab th,.ptab td{padding:8px}
+}
 </style>
 </head>
 <body>
@@ -986,9 +1032,12 @@ function renderCal() {
       if (owner()) inner = '<button class="slot" data-up="' + k + '">' + UP + '<span>Upload video</span></button><textarea class="note" data-dnote="' + k + '" placeholder="Add a note…" aria-label="Note">' + esc(days[k]?.note || '') + '</textarea>' + dayStatus(k);
       else inner = days[k]?.note ? '<p class="ro mute">' + esc(days[k].note) + '</p>' : '';
     }
-    html += '<div class="day' + (d.getMonth() !== m ? ' out' : '') + (k === today ? ' today' : '') + '" data-day="' + k + '"><div class="dn"><span>' + d.getDate() + ' <span class="wd">' + WD[d.getDay()] + '</span></span>' +
+    const isEmpty = !list.length && !ups.length && !(days[k]?.note);
+    html += '<div class="day' + (d.getMonth() !== m ? ' out' : '') + (k === today ? ' today' : '') + (isEmpty ? ' empty' : '') + '" data-day="' + k + '"><div class="dn"><span>' + d.getDate() + ' <span class="wd">' + WD[d.getDay()] + '</span></span>' +
       (owner() ? '<span class="acts">' + ((list.length || ups.length) ? '<button class="add" data-up="' + k + '" aria-label="Add another video">+</button>' : '') + '<button class="dmenu" data-dmenu="' + k + '" aria-label="Swap or copy this day" title="Swap or copy this day">⇄</button></span>' : '') + '</div>' + inner + '</div>';
   }
+  const ym = y + '-' + pad(m + 1);
+  if (!owner() && !posts.some(p => p.date.startsWith(ym))) html += '<p class="calnone">No videos this month yet.</p>';
   $('#view').innerHTML = html + '</div></div>';
   $('#prev').onclick = () => { calM = new Date(y, m - 1, 1); render(); };
   $('#next').onclick = () => { calM = new Date(y, m + 1, 1); render(); };
@@ -1012,6 +1061,9 @@ function openPost(id) {
   const vid = $('#mVid'); vid.innerHTML = '';
   if (cur.drive_file_id) { const f = document.createElement('iframe'); f.src = 'https://drive.google.com/file/d/' + encodeURIComponent(cur.drive_file_id) + '/preview'; f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = cur.file_name || 'Video'; vid.appendChild(f); }
   else vid.innerHTML = '<div class="novid">No video yet</div>';
+  $('.box').classList.remove('full');
+  if (cur.drive_file_id) { const b = document.createElement('button'); b.className = 'vexp'; b.type = 'button'; b.textContent = '\u2922 Bigger video';
+    b.onclick = () => { const on = $('.box').classList.toggle('full'); b.textContent = on ? '\u2199 Show details' : '\u2922 Bigger video'; }; vid.appendChild(b); }
   $('#mDate').value = cur.date; $('#mDate').hidden = !owner(); $('#mDateRo').hidden = owner(); $('#mDateRo').textContent = nice(cur.date);
   $('#mInfo').textContent = owner() ? (cur.file_name || '') : ''; $('#mDel').hidden = !owner() || !cur.drive_file_id;
   $('#mCap').hidden = !owner(); $('#mCap').value = cur.caption || '';
@@ -1028,7 +1080,7 @@ function renderFeed() {
   }).join('') : '<p style="margin:0;color:var(--mute);font-size:14px">No comments yet.</p>';
   $('#feed').innerHTML = html;
 }
-function closeModal() { $('#modal').classList.remove('on'); $('#mVid').innerHTML = ''; cur = null; render(); }
+function closeModal() { $('#modal').classList.remove('on'); $('.box').classList.remove('full'); $('#mVid').innerHTML = ''; cur = null; render(); }
 
 // ---------- Events ----------
 $('#file').onchange = e => { addFiles(e.target.files, upDate, upInto); upInto = null; e.target.value = ''; };
